@@ -1,0 +1,147 @@
+mod batch;
+mod cleaner;
+mod filters;
+
+use cleaner::CleanOptions;
+use pyo3::prelude::*;
+
+// ==========================================
+// Individual text filters
+// ==========================================
+
+#[pyfunction]
+fn remove_urls(text: &str) -> String {
+    filters::remove_urls(text)
+}
+
+#[pyfunction]
+fn remove_emails(text: &str) -> String {
+    filters::remove_emails(text)
+}
+
+#[pyfunction]
+fn remove_punctuation(text: &str) -> String {
+    filters::remove_punctuation(text)
+}
+
+#[pyfunction]
+fn remove_numbers(text: &str) -> String {
+    filters::remove_numbers(text)
+}
+
+#[pyfunction]
+fn normalize_whitespace(text: &str) -> String {
+    filters::normalize_whitespace(text)
+}
+
+#[pyfunction]
+fn normalize_unicode(text: &str) -> String {
+    filters::normalize_unicode(text)
+}
+
+#[pyfunction]
+fn lowercase(text: &str) -> String {
+    filters::lowercase(text)
+}
+
+// ==========================================
+// Single text cleaning
+// ==========================================
+
+#[pyfunction]
+#[pyo3(signature = (
+    text,
+    *,
+    urls = false,
+    emails = false,
+    punctuation = false,
+    numbers = false,
+    whitespace = false,
+    unicode = false,
+    lowercase = false
+))]
+#[allow(clippy::too_many_arguments)]
+fn clean(
+    text: &str,
+    urls: bool,
+    emails: bool,
+    punctuation: bool,
+    numbers: bool,
+    whitespace: bool,
+    unicode: bool,
+    lowercase: bool,
+) -> String {
+    let options = CleanOptions {
+        urls,
+        emails,
+        punctuation,
+        numbers,
+        whitespace,
+        unicode,
+        lowercase,
+    };
+
+    cleaner::clean(text, &options)
+}
+
+// ==========================================
+// Parallel batch cleaning
+// ==========================================
+
+#[pyfunction]
+#[pyo3(signature = (
+    texts,
+    *,
+    urls = false,
+    emails = false,
+    punctuation = false,
+    numbers = false,
+    whitespace = false,
+    unicode = false,
+    lowercase = false,
+    parallel = true
+))]
+#[allow(clippy::too_many_arguments)]
+fn clean_batch(
+    py: Python<'_>,
+    texts: Vec<String>,
+    urls: bool,
+    emails: bool,
+    punctuation: bool,
+    numbers: bool,
+    whitespace: bool,
+    unicode: bool,
+    lowercase: bool,
+    parallel: bool,
+) -> Vec<String> {
+    let options = CleanOptions {
+        urls,
+        emails,
+        punctuation,
+        numbers,
+        whitespace,
+        unicode,
+        lowercase,
+    };
+
+    py.detach(move || batch::clean_batch(texts, &options, parallel))
+}
+
+// ==========================================
+// Python module registration
+// ==========================================
+
+#[pymodule]
+fn fastclean(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(remove_urls, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_emails, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_punctuation, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_numbers, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_whitespace, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_unicode, m)?)?;
+    m.add_function(wrap_pyfunction!(lowercase, m)?)?;
+    m.add_function(wrap_pyfunction!(clean, m)?)?;
+    m.add_function(wrap_pyfunction!(clean_batch, m)?)?;
+
+    Ok(())
+}
