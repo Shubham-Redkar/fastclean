@@ -127,12 +127,43 @@ fn clean_batch(
     py.detach(move || batch::clean_batch(texts, &options, parallel))
 }
 
+#[pyfunction]
+fn strip_accents(text: &str) -> String {
+    filters::strip_accents(text)
+}
+
+#[pyfunction]
+fn remove_control_chars(text: &str) -> String {
+    filters::remove_control_chars(text)
+}
+
+#[pyfunction]
+fn remove_mentions(text: &str) -> String {
+    filters::remove_mentions(text)
+}
+
+#[pyfunction]
+fn remove_hashtags(text: &str) -> String {
+    filters::remove_hashtags(text)
+}
+
+#[pyfunction]
+fn normalize_quotes(text: &str) -> String {
+    filters::normalize_quotes(text)
+}
+
+#[pyfunction]
+fn normalize_dashes(text: &str) -> String {
+    filters::normalize_dashes(text)
+}
+
 // ==========================================
 // Python module registration
 // ==========================================
 
 #[pymodule]
 fn fastclean(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // Core filters
     m.add_function(wrap_pyfunction!(remove_urls, m)?)?;
     m.add_function(wrap_pyfunction!(remove_emails, m)?)?;
     m.add_function(wrap_pyfunction!(remove_punctuation, m)?)?;
@@ -140,6 +171,16 @@ fn fastclean(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(normalize_whitespace, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_unicode, m)?)?;
     m.add_function(wrap_pyfunction!(lowercase, m)?)?;
+
+    // Advanced filters
+    m.add_function(wrap_pyfunction!(strip_accents, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_control_chars, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_mentions, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_hashtags, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_quotes, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_dashes, m)?)?;
+
+    // Cleaning pipeline
     m.add_function(wrap_pyfunction!(clean, m)?)?;
     m.add_function(wrap_pyfunction!(clean_batch, m)?)?;
 

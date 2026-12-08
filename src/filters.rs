@@ -97,3 +97,75 @@ pub fn lowercase(text: &str) -> String {
         text.to_lowercase()
     }
 }
+
+// ==========================================
+// Advanced text-cleaning filters
+// ==========================================
+
+static MENTION_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"@[\p{L}\p{M}\p{N}_]+").unwrap());
+
+static HASHTAG_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"#[\p{L}\p{M}\p{N}_]+").unwrap());
+
+/// Remove combining marks after Unicode decomposition.
+pub fn strip_accents(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_owned();
+    }
+
+    text.nfd()
+        .filter(|c| !unicode_normalization::char::is_combining_mark(*c))
+        .collect()
+}
+
+/// Remove control characters while preserving formatting.
+pub fn remove_control_chars(text: &str) -> String {
+    let mut result = text.to_owned();
+
+    result.retain(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
+
+    result
+}
+
+/// Remove social media mentions.
+pub fn remove_mentions(text: &str) -> String {
+    if !text.contains('@') {
+        return text.to_owned();
+    }
+
+    MENTION_REGEX.replace_all(text, "").into_owned()
+}
+
+/// Remove hashtags.
+pub fn remove_hashtags(text: &str) -> String {
+    if !text.contains('#') {
+        return text.to_owned();
+    }
+
+    HASHTAG_REGEX.replace_all(text, "").into_owned()
+}
+
+/// Normalize typographic quotes.
+pub fn normalize_quotes(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => '\'',
+
+            '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' | '\u{00AB}' | '\u{00BB}' => '"',
+
+            _ => c,
+        })
+        .collect()
+}
+
+/// Normalize Unicode dashes.
+pub fn normalize_dashes(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{2010}'..='\u{2015}' | '\u{2212}' | '\u{FE63}' | '\u{FF0D}' => '-',
+
+            _ => c,
+        })
+        .collect()
+}
