@@ -51,19 +51,21 @@ fn lowercase(text: &str) -> String {
 #[pyo3(signature = (
     text,
     *,
-    urls = false,
-    emails = false,
-    punctuation = false,
-    numbers = false,
-    whitespace = false,
-    unicode = false,
-    lowercase = false,
-    accents = false,
-    control_chars = false,
-    mentions = false,
-    hashtags = false,
-    quotes = false,
-    dashes = false
+    urls=false,
+    emails=false,
+    punctuation=false,
+    numbers=false,
+    whitespace=false,
+    unicode=false,
+    lowercase=false,
+    accents=false,
+    control_chars=false,
+    mentions=false,
+    hashtags=false,
+    quotes=false,
+    dashes=false,
+    html=false,
+    emojis=false
 ))]
 #[allow(clippy::too_many_arguments)]
 fn clean(
@@ -81,6 +83,8 @@ fn clean(
     hashtags: bool,
     quotes: bool,
     dashes: bool,
+    html: bool,
+    emojis: bool,
 ) -> String {
     let options = cleaner::CleanOptions {
         urls,
@@ -96,6 +100,8 @@ fn clean(
         hashtags,
         quotes,
         dashes,
+        html,
+        emojis,
     };
 
     cleaner::clean(text, &options)
@@ -109,20 +115,22 @@ fn clean(
 #[pyo3(signature = (
     texts,
     *,
-    urls = false,
-    emails = false,
-    punctuation = false,
-    numbers = false,
-    whitespace = false,
-    unicode = false,
-    lowercase = false,
-    accents = false,
-    control_chars = false,
-    mentions = false,
-    hashtags = false,
-    quotes = false,
-    dashes = false,
-    parallel = true
+    urls=false,
+    emails=false,
+    punctuation=false,
+    numbers=false,
+    whitespace=false,
+    unicode=false,
+    lowercase=false,
+    accents=false,
+    control_chars=false,
+    mentions=false,
+    hashtags=false,
+    quotes=false,
+    dashes=false,
+    html=false,
+    emojis=false,
+    parallel=true
 ))]
 #[allow(clippy::too_many_arguments)]
 fn clean_batch(
@@ -141,6 +149,8 @@ fn clean_batch(
     hashtags: bool,
     quotes: bool,
     dashes: bool,
+    html: bool,
+    emojis: bool,
     parallel: bool,
 ) -> Vec<String> {
     let options = cleaner::CleanOptions {
@@ -157,6 +167,8 @@ fn clean_batch(
         hashtags,
         quotes,
         dashes,
+        html,
+        emojis,
     };
 
     py.detach(move || batch::clean_batch(texts, &options, parallel))
@@ -192,6 +204,16 @@ fn normalize_dashes(text: &str) -> String {
     filters::normalize_dashes(text)
 }
 
+#[pyfunction]
+fn remove_html(text: &str) -> String {
+    filters::remove_html(text)
+}
+
+#[pyfunction]
+fn remove_emojis(text: &str) -> String {
+    filters::remove_emojis(text)
+}
+
 // ==========================================
 // Python module registration
 // ==========================================
@@ -218,6 +240,9 @@ fn fastclean(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Cleaning pipeline
     m.add_function(wrap_pyfunction!(clean, m)?)?;
     m.add_function(wrap_pyfunction!(clean_batch, m)?)?;
+
+    m.add_function(wrap_pyfunction!(remove_html, m)?)?;
+    m.add_function(wrap_pyfunction!(remove_emojis, m)?)?;
 
     Ok(())
 }

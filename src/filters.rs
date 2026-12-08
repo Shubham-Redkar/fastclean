@@ -1,8 +1,10 @@
 use regex::Regex;
+use scraper::{Html, Selector, node::Node};
 use std::borrow::Cow;
 use std::sync::LazyLock;
 use unicode_categories::UnicodeCategories;
 use unicode_normalization::UnicodeNormalization;
+use unicode_segmentation::UnicodeSegmentation;
 
 static URL_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(?:https?://|www\.)[^\s<>]+").unwrap());
@@ -168,4 +170,153 @@ pub fn normalize_dashes(text: &str) -> String {
             _ => c,
         })
         .collect()
+}
+
+// ==========================================
+// HTML and emoji cleaning filters
+// ==========================================
+
+static HIDDEN_HTML_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| Selector::parse("script, style, template").unwrap());
+
+/// Identify HTML elements that introduce text boundaries.
+fn is_block_element(name: &str) -> bool {
+    matches!(
+        name,
+        "address"
+            | "article"
+            | "aside"
+            | "blockquote"
+            | "br"
+            | "caption"
+            | "dd"
+            | "details"
+            | "div"
+            | "dl"
+            | "dt"
+            | "fieldset"
+            | "figcaption"
+            | "figure"
+            | "footer"
+            | "form"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "header"
+            | "hr"
+            | "li"
+            | "main"
+            | "nav"
+            | "ol"
+            | "p"
+            | "pre"
+            | "section"
+            | "summary"
+            | "table"
+            | "tbody"
+            | "td"
+            | "th"
+            | "thead"
+            | "tfoot"
+            | "tr"
+            | "ul"
+    )
+}
+
+/// Append a text boundary without duplicating whitespace.
+fn push_html_boundary(result: &mut String) {
+    if result
+        .chars()
+        .next_back()
+        .is_some_and(|c| !c.is_whitespace())
+    {
+        result.push(' ');
+    }
+}
+
+/// Remove HTML markup and decode HTML entities.
+///
+/// Preserves inline text and introduces spaces between
+/// block-level elements.
+pub fn remove_html(text: &str) -> String {
+    // Fast path for plain text.
+    if !text.contains('<') && !text.contains('&') {
+        return text.to_owned();
+    }
+
+    let mut document = Html::parse_fragment(text);
+
+    // Collect hidden node IDs before modifying the tree.
+    let hidden_nodes: Vec<_> = document
+        .select(&HIDDEN_HTML_SELECTOR)
+        .map(|element| element.id())
+        .collect();
+
+    // Remove script, style, and template content.
+    for id in hidden_nodes {
+        if let Some(mut node) = document.tree.get_mut(id) {
+            node.detach();
+        }
+    }
+
+    let mut result = String::with_capacity(text.len());
+
+    // Traverse the document without recursive calls.
+    let root = document.root_element();
+
+    let mut stack = vec![(*root, false)];
+
+    while let Some((node, closing)) = stack.pop() {
+        match node.value() {
+            Node::Text(text) => {
+                result.push_str(&text.text);
+            }
+
+            Node::Element(element) => {
+                let block = is_block_element(element.name());
+
+                if block {
+                    push_html_boundary(&mut result);
+                }
+
+                if !closing {
+                    if block {
+                        stack.push((node, true));
+                    }
+
+                    for child in node.children().rev() {
+                        stack.push((child, false));
+                    }
+                }
+            }
+
+            _ => {}
+        }
+    }
+
+    result.trim().to_owned()
+}
+
+/// Remove recognized Unicode emoji grapheme clusters.
+///
+/// Handles standard emojis, flags, skin tones,
+/// and recognized multi-code-point emoji sequences.
+pub fn remove_emojis(text: &str) -> String {
+    // ASCII text cannot contain complete emoji sequences.
+    if text.is_ascii() {
+        return text.to_owned();
+    }
+
+    let mut result = String::with_capacity(text.len());
+
+    for grapheme in text.graphemes(true) {
+        if emojis::get(grapheme).is_none() {
+            result.push_str(grapheme);
+        }
+    }
+
+    result
 }
