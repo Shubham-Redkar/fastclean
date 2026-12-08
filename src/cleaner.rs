@@ -26,24 +26,24 @@ pub fn clean_owned(text: String, options: &CleanOptions) -> String {
 /// Internal allocation-aware cleaning pipeline.
 fn clean_internal(mut result: Cow<'_, str>, options: &CleanOptions) -> String {
     // Unicode normalization
-    if options.unicode {
-        if let Cow::Owned(normalized) = filters::normalize_unicode_cow(result.as_ref()) {
-            result = Cow::Owned(normalized);
-        }
+    if options.unicode
+        && let Cow::Owned(normalized) = filters::normalize_unicode_cow(result.as_ref())
+    {
+        result = Cow::Owned(normalized);
     }
 
     // URL removal
-    if options.urls {
-        if let Cow::Owned(cleaned) = filters::remove_urls_cow(result.as_ref()) {
-            result = Cow::Owned(cleaned);
-        }
+    if options.urls
+        && let Cow::Owned(cleaned) = filters::remove_urls_cow(result.as_ref())
+    {
+        result = Cow::Owned(cleaned);
     }
 
     // Email removal
-    if options.emails {
-        if let Cow::Owned(cleaned) = filters::remove_emails_cow(result.as_ref()) {
-            result = Cow::Owned(cleaned);
-        }
+    if options.emails
+        && let Cow::Owned(cleaned) = filters::remove_emails_cow(result.as_ref())
+    {
+        result = Cow::Owned(cleaned);
     }
 
     // Combine punctuation and number removal
