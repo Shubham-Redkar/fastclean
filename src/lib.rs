@@ -1,7 +1,9 @@
 mod batch;
 mod cleaner;
+mod custom_regex;
 mod filters;
 
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 // ==========================================
@@ -47,7 +49,10 @@ fn lowercase(text: &str) -> String {
 // Single text cleaning
 // ==========================================
 
+/// Clean a single string using built-in filters
+/// and optional custom regex transformations.
 #[pyfunction]
+#[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (
     text,
     *,
@@ -65,9 +70,9 @@ fn lowercase(text: &str) -> String {
     quotes=false,
     dashes=false,
     html=false,
-    emojis=false
+    emojis=false,
+    custom_regex=None
 ))]
-#[allow(clippy::too_many_arguments)]
 fn clean(
     text: &str,
     urls: bool,
@@ -85,7 +90,8 @@ fn clean(
     dashes: bool,
     html: bool,
     emojis: bool,
-) -> String {
+    custom_regex: Option<Vec<(String, String)>>,
+) -> PyResult<String> {
     let options = cleaner::CleanOptions {
         urls,
         emails,
@@ -102,16 +108,22 @@ fn clean(
         dashes,
         html,
         emojis,
+        custom_regex: compile_custom_rules(custom_regex)?,
     };
 
-    cleaner::clean(text, &options)
+    Ok(cleaner::clean(text, &options))
 }
 
 // ==========================================
 // Parallel batch cleaning
 // ==========================================
 
+/// Clean a batch of strings using built-in filters
+/// and optional compiled custom regex rules.
+///
+/// Supports sequential and parallel execution.
 #[pyfunction]
+#[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (
     texts,
     *,
@@ -130,9 +142,9 @@ fn clean(
     dashes=false,
     html=false,
     emojis=false,
+    custom_regex=None,
     parallel=true
 ))]
-#[allow(clippy::too_many_arguments)]
 fn clean_batch(
     py: Python<'_>,
     texts: Vec<String>,
@@ -151,27 +163,31 @@ fn clean_batch(
     dashes: bool,
     html: bool,
     emojis: bool,
+    custom_regex: Option<Vec<(String, String)>>,
     parallel: bool,
-) -> Vec<String> {
-    let options = cleaner::CleanOptions {
-        urls,
-        emails,
-        punctuation,
-        numbers,
-        whitespace,
-        unicode,
-        lowercase,
-        accents,
-        control_chars,
-        mentions,
-        hashtags,
-        quotes,
-        dashes,
-        html,
-        emojis,
-    };
+) -> PyResult<Vec<String>> {
+    py.detach(move || {
+        let options = cleaner::CleanOptions {
+            urls,
+            emails,
+            punctuation,
+            numbers,
+            whitespace,
+            unicode,
+            lowercase,
+            accents,
+            control_chars,
+            mentions,
+            hashtags,
+            quotes,
+            dashes,
+            html,
+            emojis,
+            custom_regex: compile_custom_rules(custom_regex)?,
+        };
 
-    py.detach(move || batch::clean_batch(texts, &options, parallel))
+        Ok(batch::clean_batch(texts, &options, parallel))
+    })
 }
 
 #[pyfunction]
@@ -214,6 +230,88 @@ fn remove_emojis(text: &str) -> String {
     filters::remove_emojis(text)
 }
 
+/// Remove all matches of a custom regular expression.
+#[pyfunction]
+fn remove_regex(text: &str, pattern: &str) -> PyResult<String> {
+    let regex = custom_regex::compile_regex(pattern)
+        .map_err(|err| PyValueError::new_err(format!("Invalid regex pattern: {err}")))?;
+
+    Ok(custom_regex::remove_regex(text, &regex).into_owned())
+}
+
+/// Replace all matches of a custom regular expression.
+#[pyfunction]
+fn replace_regex(text: &str, pattern: &str, replacement: &str) -> PyResult<String> {
+    let regex = custom_regex::compile_regex(pattern)
+        .map_err(|err| PyValueError::new_err(format!("Invalid regex pattern: {err}")))?;
+
+    Ok(custom_regex::replace_regex(text, &regex, replacement).into_owned())
+}
+
+/// Remove all regex matches from a batch of strings.
+///
+/// The pattern is compiled once and reused across
+/// the entire batch.
+#[pyfunction]
+#[pyo3(signature = (texts, pattern, *, parallel=true))]
+fn remove_regex_batch(
+    py: Python<'_>,
+    texts: Vec<String>,
+    pattern: String,
+    parallel: bool,
+) -> PyResult<Vec<String>> {
+    py.detach(move || {
+        let regex = custom_regex::compile_regex(&pattern)
+            .map_err(|err| PyValueError::new_err(format!("Invalid regex pattern: {err}")))?;
+
+        Ok(batch::remove_regex_batch(texts, &regex, parallel))
+    })
+}
+
+/// Replace all regex matches in a batch of strings.
+///
+/// Supports capture group expansion and parallel
+/// execution with a single compiled regex.
+#[pyfunction]
+#[pyo3(signature = (
+    texts,
+    pattern,
+    replacement,
+    *,
+    parallel=true
+))]
+fn replace_regex_batch(
+    py: Python<'_>,
+    texts: Vec<String>,
+    pattern: String,
+    replacement: String,
+    parallel: bool,
+) -> PyResult<Vec<String>> {
+    py.detach(move || {
+        let regex = custom_regex::compile_regex(&pattern)
+            .map_err(|err| PyValueError::new_err(format!("Invalid regex pattern: {err}")))?;
+
+        Ok(batch::replace_regex_batch(
+            texts,
+            &regex,
+            &replacement,
+            parallel,
+        ))
+    })
+}
+
+/// Compile optional custom regex rules and convert
+/// compilation errors into Python exceptions.
+fn compile_custom_rules(
+    rules: Option<Vec<(String, String)>>,
+) -> PyResult<Vec<custom_regex::RegexRule>> {
+    custom_regex::compile_rules(rules.unwrap_or_default()).map_err(|(index, err)| {
+        PyValueError::new_err(format!(
+            "Invalid regex pattern at custom_regex[{index}]: {err}"
+        ))
+    })
+}
+
 // ==========================================
 // Python module registration
 // ==========================================
@@ -243,6 +341,12 @@ fn fastclean(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     m.add_function(wrap_pyfunction!(remove_html, m)?)?;
     m.add_function(wrap_pyfunction!(remove_emojis, m)?)?;
+
+    m.add_function(wrap_pyfunction!(remove_regex, m)?)?;
+    m.add_function(wrap_pyfunction!(replace_regex, m)?)?;
+
+    m.add_function(wrap_pyfunction!(remove_regex_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(replace_regex_batch, m)?)?;
 
     Ok(())
 }
