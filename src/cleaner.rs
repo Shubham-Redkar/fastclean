@@ -4,6 +4,7 @@ use unicode_categories::UnicodeCategories;
 
 #[derive(Debug, Clone, Default)]
 pub struct CleanOptions {
+    // Core filters
     pub urls: bool,
     pub emails: bool,
     pub punctuation: bool,
@@ -11,6 +12,14 @@ pub struct CleanOptions {
     pub whitespace: bool,
     pub unicode: bool,
     pub lowercase: bool,
+
+    // Advanced filters
+    pub accents: bool,
+    pub control_chars: bool,
+    pub mentions: bool,
+    pub hashtags: bool,
+    pub quotes: bool,
+    pub dashes: bool,
 }
 
 /// Clean borrowed text.
@@ -32,6 +41,11 @@ fn clean_internal(mut result: Cow<'_, str>, options: &CleanOptions) -> String {
         result = Cow::Owned(normalized);
     }
 
+    // Control character removal
+    if options.control_chars {
+        result = Cow::Owned(filters::remove_control_chars(result.as_ref()));
+    }
+
     // URL removal
     if options.urls
         && let Cow::Owned(cleaned) = filters::remove_urls_cow(result.as_ref())
@@ -44,6 +58,31 @@ fn clean_internal(mut result: Cow<'_, str>, options: &CleanOptions) -> String {
         && let Cow::Owned(cleaned) = filters::remove_emails_cow(result.as_ref())
     {
         result = Cow::Owned(cleaned);
+    }
+
+    // Mention removal
+    if options.mentions {
+        result = Cow::Owned(filters::remove_mentions(result.as_ref()));
+    }
+
+    // Hashtag removal
+    if options.hashtags {
+        result = Cow::Owned(filters::remove_hashtags(result.as_ref()));
+    }
+
+    // Accent stripping
+    if options.accents {
+        result = Cow::Owned(filters::strip_accents(result.as_ref()));
+    }
+
+    // Quote normalization
+    if options.quotes {
+        result = Cow::Owned(filters::normalize_quotes(result.as_ref()));
+    }
+
+    // Dash normalization
+    if options.dashes {
+        result = Cow::Owned(filters::normalize_dashes(result.as_ref()));
     }
 
     // Combine punctuation and number removal

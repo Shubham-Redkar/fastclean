@@ -2,7 +2,6 @@ mod batch;
 mod cleaner;
 mod filters;
 
-use cleaner::CleanOptions;
 use pyo3::prelude::*;
 
 // ==========================================
@@ -58,7 +57,13 @@ fn lowercase(text: &str) -> String {
     numbers = false,
     whitespace = false,
     unicode = false,
-    lowercase = false
+    lowercase = false,
+    accents = false,
+    control_chars = false,
+    mentions = false,
+    hashtags = false,
+    quotes = false,
+    dashes = false
 ))]
 #[allow(clippy::too_many_arguments)]
 fn clean(
@@ -70,8 +75,14 @@ fn clean(
     whitespace: bool,
     unicode: bool,
     lowercase: bool,
+    accents: bool,
+    control_chars: bool,
+    mentions: bool,
+    hashtags: bool,
+    quotes: bool,
+    dashes: bool,
 ) -> String {
-    let options = CleanOptions {
+    let options = cleaner::CleanOptions {
         urls,
         emails,
         punctuation,
@@ -79,6 +90,12 @@ fn clean(
         whitespace,
         unicode,
         lowercase,
+        accents,
+        control_chars,
+        mentions,
+        hashtags,
+        quotes,
+        dashes,
     };
 
     cleaner::clean(text, &options)
@@ -99,6 +116,12 @@ fn clean(
     whitespace = false,
     unicode = false,
     lowercase = false,
+    accents = false,
+    control_chars = false,
+    mentions = false,
+    hashtags = false,
+    quotes = false,
+    dashes = false,
     parallel = true
 ))]
 #[allow(clippy::too_many_arguments)]
@@ -112,9 +135,15 @@ fn clean_batch(
     whitespace: bool,
     unicode: bool,
     lowercase: bool,
+    accents: bool,
+    control_chars: bool,
+    mentions: bool,
+    hashtags: bool,
+    quotes: bool,
+    dashes: bool,
     parallel: bool,
 ) -> Vec<String> {
-    let options = CleanOptions {
+    let options = cleaner::CleanOptions {
         urls,
         emails,
         punctuation,
@@ -122,6 +151,12 @@ fn clean_batch(
         whitespace,
         unicode,
         lowercase,
+        accents,
+        control_chars,
+        mentions,
+        hashtags,
+        quotes,
+        dashes,
     };
 
     py.detach(move || batch::clean_batch(texts, &options, parallel))
