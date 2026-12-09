@@ -26,8 +26,12 @@ Current version: **0.1.0**
 
 FastClean uses Rust, PyO3, and Maturin.
 
-Install the Rust toolchain and CPython 3.12 before
+Install Rust 1.88.0 or newer and CPython 3.12 before
 following the development instructions below.
+
+CPython 3.12 is the primary development interpreter.
+Rust is required when building FastClean from source,
+but is not required when installing a precompiled wheel.
 
 To build and install FastClean from the project directory:
 
@@ -41,11 +45,65 @@ python -m pip install "maturin>=1.16,<2.0" "pytest>=8.3.5"
 maturin develop --release --locked
 ```
 
-The project declares Python 3.8 or newer in its metadata.
-The development instructions and current performance
-validation use CPython 3.12 on Ubuntu under WSL2.
-Compatibility across all declared Python versions has
-not yet been independently verified.
+## Compatibility
+
+FastClean v0.1.0 targets standard CPython 3.10 through 3.14.
+The package metadata requires Python 3.10 or newer.
+
+### Python compatibility
+
+All 627 regression tests passed independently under each
+of the following Python versions on Linux x86_64
+(Ubuntu under WSL2).
+
+| Python version | Regression tests | Status |
+|---|---|---|
+| CPython 3.10.20 | 627/627 | Verified |
+| CPython 3.11.15 | 627/627 | Verified |
+| CPython 3.12.13 | 627/627 | Verified |
+| CPython 3.13.14 | 627/627 | Verified |
+| CPython 3.14.6 | 627/627 | Verified |
+
+Python 3.10 compatibility is retained for existing
+environments despite its upstream end-of-life status.
+Users are encouraged to use a Python version that
+continues to receive upstream security updates.
+
+Python versions newer than 3.14 have not been verified.
+
+### Rust compatibility
+
+The minimum supported Rust version (MSRV) is 1.88.0
+for the current locked dependency graph.
+
+Rust 1.88.0 successfully completed a locked compilation
+check, release wheel build, and all 627 regression tests
+under CPython 3.12 on Linux x86_64.
+
+Rust 1.85.0 is insufficient because the scraper dependency
+uses let chains, which were stabilized in Rust 1.88.0.
+
+Development and historical performance validation use
+the stable Rust toolchain.
+
+### Platform compatibility
+
+| Platform | Architecture | Validation status |
+|---|---|---|
+| Linux | x86_64 | Verified |
+| Windows | x86_64 | Pending CI validation |
+| macOS | ARM64 | Pending CI validation |
+| macOS | x86_64 | Pending CI validation |
+
+Local compatibility wheels target manylinux_2_34_x86_64.
+Broader Linux distribution compatibility remains subject
+to release wheel and CI validation.
+
+PyPy, GraalPy, free-threaded CPython, and additional
+architectures have not yet been independently verified.
+
+FastClean currently uses version-specific Python wheels
+rather than the stable Python ABI (abi3).
 
 ## Quick start
 
