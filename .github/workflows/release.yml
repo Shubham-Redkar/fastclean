@@ -1,30 +1,163 @@
-name: Release Preparation
+name: TestPyPI Release
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PUBLISH-TESTPYPI to authorize publication"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: testpypi-release
+  cancel-in-progress: false
+
 jobs:
-  release-readiness:
-    name: Release readiness check
+  validate:
+    name: Validate release distributions
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
+    permissions:
+      contents: read
+      actions: read
+
     steps:
-      - name: Verify release branch
+      - name: Verify publication authorization
+        env:
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "Release preparation is restricted to main."
-            exit 1
-          fi
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$CONFIRM" = "PUBLISH-TESTPYPI"
 
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Report release checkpoint
+      - name: Verify source workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git log -1 --oneline
-          echo "Release preparation only."
-          echo "Package publication is disabled."
+          gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/48337459880" \
+            > "$RUNNER_TEMP/source-run.json"
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          run = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) / "source-run.json").read_text()
+          )
+
+          assert run["head_sha"] == "d01f1e759885434d6efa585aa2233c5c8b93eda1"
+          assert run["head_branch"] == "main"
+          assert run["conclusion"] == "success"
+          assert run["name"] == "Distribution Build"
+
+          print("Source workflow verification: PASS")
+          PY
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download existing distributions
+        uses: actions/download-artifact@v6
+        with:
+          run-id: 48337459880
+          github-token: ${{ github.token }}
+          path: downloaded
+
+      - name: Validate distribution inventory
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import shutil
+
+          source = Path("downloaded")
+          destination = Path("dist")
+          destination.mkdir()
+
+          platforms = {
+              "linux-x86_64": "manylinux_2_28_x86_64",
+              "windows-x86_64": "win_amd64",
+              "macos-arm64": "macosx_11_0_arm64",
+              "macos-x86_64": "macosx_10_12_x86_64",
+          }
+
+          expected = {}
+
+          for platform, tag in platforms.items():
+              for minor in range(10, 15):
+                  python = f"3.{minor}"
+                  abi = f"cp3{minor}"
+                  artifact = f"wheels-{platform}-py{python}"
+                  filename = f"fastclean-0.1.0-{abi}-{abi}-{tag}.whl"
+                  expected[artifact] = filename
+
+          expected["source-distribution"] = "fastclean-0.1.0.tar.gz"
+
+          assert {p.name for p in source.iterdir()} == set(expected)
+
+          for artifact, filename in sorted(expected.items()):
+              directory = source / artifact
+              files = list(directory.iterdir())
+
+              assert len(files) == 1, files
+              assert files[0].name == filename, files
+              assert files[0].is_file()
+
+              shutil.copy2(files[0], destination / filename)
+
+          assert len(list(destination.glob("*.whl"))) == 20
+          assert len(list(destination.glob("*.tar.gz"))) == 1
+
+          for file in sorted(destination.iterdir()):
+              digest = hashlib.sha256(file.read_bytes()).hexdigest()
+              print(f"{digest}  {file.name}")
+
+          print("Distribution inventory: 20 wheels + 1 sdist")
+          PY
+
+      - name: Run strict distribution validation
+        run: |
+          python -m pip install twine==7.0.0
+          python -m twine check --strict dist/*
+
+      - name: Upload validated distributions
+        uses: actions/upload-artifact@v6
+        with:
+          name: validated-distributions
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/fastclean/
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Download validated distributions
+        uses: actions/download-artifact@v6
+        with:
+          name: validated-distributions
+          path: dist
+
+      - name: Publish using Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
