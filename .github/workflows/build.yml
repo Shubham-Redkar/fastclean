@@ -80,7 +80,7 @@ jobs:
               assert len(metadata_files) == 1
 
               info = BytesParser().parsebytes(archive.read(metadata_files[0]))
-              assert info['Name'] == 'fastclean'
+              assert info['Name'] == 'fastclean-rs'
               assert info['Version'] == '0.1.0'
               assert info['Requires-Python'] == '>=3.10'
               project_text = Path('pyproject.toml').read_text(encoding='utf-8')
@@ -212,7 +212,7 @@ jobs:
               assert len(metadata_files) == 1
 
               info = BytesParser().parsebytes(archive.read(metadata_files[0]))
-              assert info['Name'] == 'fastclean'
+              assert info['Name'] == 'fastclean-rs'
               assert info['Version'] == '0.1.0'
               assert info['Requires-Python'] == '>=3.10'
               project_text = Path('pyproject.toml').read_text(encoding='utf-8')
@@ -312,7 +312,7 @@ jobs:
               licensing_files.extend(sources)
 
               for source in licensing_files:
-                  member = 'fastclean-0.1.0/' + source.as_posix()
+                  member = 'fastclean_rs-0.1.0/' + source.as_posix()
                   assert archive.extractfile(member).read() == source.read_bytes()
 
           print('Source distribution validation passed:', archives[0].name)

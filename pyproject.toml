@@ -3,7 +3,7 @@ requires = ["maturin>=1.16,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "fastclean"
+name = "fastclean-rs"
 description = "High-performance text cleaning and normalization powered by Rust"
 readme = "README.md"
 authors = [{ name = "Shubham Redkar" }]
@@ -33,6 +33,7 @@ dev = [
 ]
 
 [tool.maturin]
+module-name = "fastclean"
 include = [
     { path = "third_party/mpl_sources/*.crate", format = ["sdist", "wheel"] },
     { path = "third_party/rust/TOOLCHAIN.txt", format = ["sdist", "wheel"] },

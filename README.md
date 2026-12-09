@@ -22,6 +22,30 @@ Current version: **0.1.0**
 - Input ordering preserved during batch processing.
 - Python GIL released during batch processing.
 
+## Installation
+
+Install FastClean from PyPI using pip:
+
+```bash
+pip install fastclean-rs
+```
+
+Or add it to a project using uv:
+
+```bash
+uv add fastclean-rs
+```
+
+The distribution name is `fastclean-rs`, while the Python
+import name remains `fastclean`:
+
+```python
+import fastclean as fc
+```
+
+FastClean has no Python runtime dependencies.
+Rust is not required when installing a precompiled wheel.
+
 ## Development installation
 
 FastClean uses Rust, PyO3, and Maturin.
@@ -111,8 +135,6 @@ manylinux_2_34_x86_64.
 The distribution build workflow has successfully produced
 20 platform-specific wheels and one source distribution.
 Final release artifacts remain subject to validation.
-
-FastClean has not yet been published to PyPI.
 
 PyPy, GraalPy, free-threaded CPython, and additional
 architectures have not yet been independently verified.

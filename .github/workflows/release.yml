@@ -1,10 +1,18 @@
-name: TestPyPI Release
+name: PyPI Release
 
 on:
   workflow_dispatch:
     inputs:
+      source_run_id:
+        description: "Successful Distribution Build run ID"
+        required: true
+        type: string
+      source_sha:
+        description: "Full release candidate commit SHA"
+        required: true
+        type: string
       confirm:
-        description: "Type PUBLISH-TESTPYPI to authorize publication"
+        description: "Type PUBLISH-PYPI to authorize publication"
         required: true
         type: string
 
@@ -12,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testpypi-release
+  group: pypi-release
   cancel-in-progress: false
 
 jobs:
@@ -31,14 +39,19 @@ jobs:
           CONFIRM: ${{ inputs.confirm }}
         run: |
           test "$GITHUB_REF" = "refs/heads/main"
-          test "$CONFIRM" = "PUBLISH-TESTPYPI"
+          test "$CONFIRM" = "PUBLISH-PYPI"
 
       - name: Verify source workflow run
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+
           gh api \
-            "repos/$GITHUB_REPOSITORY/actions/runs/48337459880" \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" \
             > "$RUNNER_TEMP/source-run.json"
 
           python - <<'PY'
@@ -50,7 +63,7 @@ jobs:
               (Path(os.environ["RUNNER_TEMP"]) / "source-run.json").read_text()
           )
 
-          assert run["head_sha"] == "d01f1e759885434d6efa585aa2233c5c8b93eda1"
+          assert run["head_sha"] == os.environ["SOURCE_SHA"]
           assert run["head_branch"] == "main"
           assert run["conclusion"] == "success"
           assert run["name"] == "Distribution Build"
@@ -66,7 +79,7 @@ jobs:
       - name: Download existing distributions
         uses: actions/download-artifact@v6
         with:
-          run-id: 48337459880
+          run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
           path: downloaded
 
@@ -95,10 +108,10 @@ jobs:
                   python = f"3.{minor}"
                   abi = f"cp3{minor}"
                   artifact = f"wheels-{platform}-py{python}"
-                  filename = f"fastclean-0.1.0-{abi}-{abi}-{tag}.whl"
+                  filename = f"fastclean_rs-0.1.0-{abi}-{abi}-{tag}.whl"
                   expected[artifact] = filename
 
-          expected["source-distribution"] = "fastclean-0.1.0.tar.gz"
+          expected["source-distribution"] = "fastclean_rs-0.1.0.tar.gz"
 
           assert {p.name for p in source.iterdir()} == set(expected)
 
@@ -135,15 +148,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish-testpypi:
-    name: Publish to TestPyPI
+  publish-pypi:
+    name: Publish to PyPI
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     environment:
-      name: testpypi
-      url: https://test.pypi.org/project/fastclean/
+      name: pypi
+      url: https://pypi.org/project/fastclean-rs/
 
     permissions:
       id-token: write
@@ -159,5 +172,4 @@ jobs:
       - name: Publish using Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/

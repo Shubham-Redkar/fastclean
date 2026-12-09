@@ -193,7 +193,7 @@ jobs:
           actual_python = f"{sys.version_info.major}.{sys.version_info.minor}"
           assert actual_python == expected_python, (actual_python, expected_python)
 
-          info = metadata("fastclean")
+          info = metadata("fastclean-rs")
           package = Path(fc.__file__).resolve().parent
 
           assert package.is_relative_to(Path(sys.prefix).resolve())

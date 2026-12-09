@@ -24,7 +24,7 @@ wheels = [
 ]
 
 [[package]]
-name = "fastclean"
+name = "fastclean-rs"
 source = { editable = "." }
 
 [package.dev-dependencies]
