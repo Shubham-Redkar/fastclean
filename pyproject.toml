@@ -6,9 +6,14 @@ build-backend = "maturin"
 name = "fastclean"
 description = "High-performance text cleaning and normalization powered by Rust"
 readme = "README.md"
+authors = [{ name = "Shubham Redkar" }]
 requires-python = ">=3.10"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "MIT AND MPL-2.0 AND ISC AND Unicode-3.0 AND Unicode-DFS-2016 AND (Apache-2.0 WITH LLVM-exception)"
+license-files = [
+    "LICENSE",
+    "THIRD_PARTY_LICENSES.txt",
+    "third_party/rust/COPYRIGHT-library.html",
+]
 classifiers = [
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3",
@@ -25,4 +30,10 @@ dynamic = ["version"]
 dev = [
     "maturin>=1.16.0",
     "pytest>=8.3.5",
+]
+
+[tool.maturin]
+include = [
+    { path = "third_party/mpl_sources/*.crate", format = ["sdist", "wheel"] },
+    { path = "third_party/rust/TOOLCHAIN.txt", format = ["sdist", "wheel"] },
 ]

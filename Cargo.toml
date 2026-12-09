@@ -6,6 +6,8 @@ rust-version = "1.88"
 description = "High-performance text cleaning and normalization for Python"
 license = "MIT"
 readme = "README.md"
+authors = ["Shubham Redkar"]
+repository = "https://github.com/Shubham-Redkar/fastclean"
 
 [lib]
 name = "fastclean"

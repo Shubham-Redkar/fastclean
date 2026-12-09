@@ -86,18 +86,33 @@ uses let chains, which were stabilized in Rust 1.88.0.
 Development and historical performance validation use
 the stable Rust toolchain.
 
+Release wheel builds are configured to use Rust 1.99.1
+to match the bundled Rust standard library notices.
+Regular CI continues to test stable Rust and the MSRV.
+
 ### Platform compatibility
 
 | Platform | Architecture | Validation status |
 |---|---|---|
 | Linux | x86_64 | Verified |
-| Windows | x86_64 | Pending CI validation |
-| macOS | ARM64 | Pending CI validation |
-| macOS | x86_64 | Pending CI validation |
+| Windows | x86_64 | Verified |
+| macOS | ARM64 | Verified |
+| macOS | x86_64 | Verified |
 
-Local compatibility wheels target manylinux_2_34_x86_64.
-Broader Linux distribution compatibility remains subject
-to release wheel and CI validation.
+Cross-platform CI passed for all 20 combinations of
+the four supported platforms and CPython 3.10 through 3.14.
+
+Distribution builds target manylinux_2_28_x86_64,
+Windows x86_64, macOS ARM64, and macOS x86_64.
+
+Local Linux compatibility wheels target
+manylinux_2_34_x86_64.
+
+The distribution build workflow has successfully produced
+20 platform-specific wheels and one source distribution.
+Final release artifacts remain subject to validation.
+
+FastClean has not yet been published to PyPI.
 
 PyPy, GraalPy, free-threaded CPython, and additional
 architectures have not yet been independently verified.
@@ -618,3 +633,17 @@ See the [LICENSE](LICENSE) file for the complete license text.
 
 Third-party dependencies remain subject to their respective
 licenses and applicable distribution requirements.
+
+Distribution metadata uses a composite SPDX license expression
+to account for applicable bundled third-party components.
+FastClean's original source code remains MIT-licensed.
+
+Third-party licensing resources:
+
+- [Third-party license notices](THIRD_PARTY_LICENSES.txt)
+- [MPL-2.0 source archives](third_party/mpl_sources/)
+- [Rust standard library copyright notices](third_party/rust/COPYRIGHT-library.html)
+- [Rust toolchain provenance](third_party/rust/TOOLCHAIN.txt)
+
+The source archives correspond to the exact locked versions
+of the MPL-2.0 dependencies and are distributed unmodified.

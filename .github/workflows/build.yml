@@ -35,8 +35,14 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           maturin-version: "1.16.0"
+          rust-toolchain: "1.99.1"
           target: x86_64
           manylinux: "2_28"
+          before-script-linux: |
+            set -e
+            rustc --version --verbose
+            rustc --version --verbose | grep -Fx 'release: 1.99.1'
+            rustc --version --verbose | grep -Fx 'commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67'
           args: >-
             --release
             --locked
@@ -77,7 +83,32 @@ jobs:
               assert info['Name'] == 'fastclean'
               assert info['Version'] == '0.1.0'
               assert info['Requires-Python'] == '>=3.10'
-              assert info['License-Expression'] == 'MIT'
+              project_text = Path('pyproject.toml').read_text(encoding='utf-8')
+              license_lines = [line for line in project_text.splitlines() if line.startswith('license = ')]
+              assert len(license_lines) == 1
+              expected_expression = license_lines[0].split('=', 1)[1].strip().strip(chr(34))
+              assert info['License-Expression'] == expected_expression
+
+              expected_licenses = {
+                  'LICENSE',
+                  'THIRD_PARTY_LICENSES.txt',
+                  'third_party/rust/COPYRIGHT-library.html',
+              }
+
+              assert set(info.get_all('License-File', [])) == expected_licenses
+
+              for relative in expected_licenses:
+                  member = metadata_files[0].rsplit('/', 1)[0] + '/licenses/' + relative
+                  assert archive.read(member) == Path(relative).read_bytes()
+
+              sources = sorted(Path('third_party/mpl_sources').glob('*.crate'))
+              assert len(sources) == 4
+
+              for source in sources:
+                  assert archive.read(source.as_posix()) == source.read_bytes()
+
+              provenance = 'third_party/rust/TOOLCHAIN.txt'
+              assert archive.read(provenance) == Path(provenance).read_bytes()
               assert not info.get_all('Requires-Dist')
 
           print('Wheel validation passed:', wheels[0].name)
@@ -129,10 +160,13 @@ jobs:
           python-version: ${{ matrix.python }}
           architecture: ${{ matrix.platform.architecture }}
 
-      - name: Set up stable Rust
+      - name: Set up release Rust
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+          rustc --version --verbose
+          rustc --version --verbose | grep -Fx 'release: 1.99.1'
+          rustc --version --verbose | grep -Fx 'commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67'
 
       - name: Install Maturin
         run: python -m pip install "maturin==1.16.0"
@@ -181,7 +215,32 @@ jobs:
               assert info['Name'] == 'fastclean'
               assert info['Version'] == '0.1.0'
               assert info['Requires-Python'] == '>=3.10'
-              assert info['License-Expression'] == 'MIT'
+              project_text = Path('pyproject.toml').read_text(encoding='utf-8')
+              license_lines = [line for line in project_text.splitlines() if line.startswith('license = ')]
+              assert len(license_lines) == 1
+              expected_expression = license_lines[0].split('=', 1)[1].strip().strip(chr(34))
+              assert info['License-Expression'] == expected_expression
+
+              expected_licenses = {
+                  'LICENSE',
+                  'THIRD_PARTY_LICENSES.txt',
+                  'third_party/rust/COPYRIGHT-library.html',
+              }
+
+              assert set(info.get_all('License-File', [])) == expected_licenses
+
+              for relative in expected_licenses:
+                  member = metadata_files[0].rsplit('/', 1)[0] + '/licenses/' + relative
+                  assert archive.read(member) == Path(relative).read_bytes()
+
+              sources = sorted(Path('third_party/mpl_sources').glob('*.crate'))
+              assert len(sources) == 4
+
+              for source in sources:
+                  assert archive.read(source.as_posix()) == source.read_bytes()
+
+              provenance = 'third_party/rust/TOOLCHAIN.txt'
+              assert archive.read(provenance) == Path(provenance).read_bytes()
               assert not info.get_all('Requires-Dist')
 
           print('Wheel validation passed:', wheels[0].name)
@@ -240,6 +299,21 @@ jobs:
 
               for name in required:
                   assert any(n.endswith('/' + name) for n in names), name
+
+              licensing_files = [
+                  Path('LICENSE'),
+                  Path('THIRD_PARTY_LICENSES.txt'),
+                  Path('third_party/rust/COPYRIGHT-library.html'),
+                  Path('third_party/rust/TOOLCHAIN.txt'),
+              ]
+
+              sources = sorted(Path('third_party/mpl_sources').glob('*.crate'))
+              assert len(sources) == 4
+              licensing_files.extend(sources)
+
+              for source in licensing_files:
+                  member = 'fastclean-0.1.0/' + source.as_posix()
+                  assert archive.extractfile(member).read() == source.read_bytes()
 
           print('Source distribution validation passed:', archives[0].name)
           "
