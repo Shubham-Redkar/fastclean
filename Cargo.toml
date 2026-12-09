@@ -1,9 +1,12 @@
+
 [package]
 name = "fastclean"
 version = "0.1.0"
 edition = "2024"
+description = "High-performance text cleaning and normalization for Python"
+license = "MIT"
+readme = "README.md"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 [lib]
 name = "fastclean"
 crate-type = ["cdylib"]

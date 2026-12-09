@@ -1,3 +1,14 @@
+"""Tests for FastClean's standalone batch regex APIs.
+
+Verify removal and replacement semantics, Unicode matching, capture
+expansion, ordered output, execution-mode equivalence, error handling,
+and preservation of caller-owned input lists.
+
+Parallel-enabled calls use the sequential path below 1,024 items.
+Boundary tests check observable results rather than internal scheduling.
+Patterns and replacement strings follow Rust regex syntax.
+"""
+
 import fastclean as fc
 import pytest
 
@@ -58,6 +69,11 @@ def test_remove_regex_batch(
     expected,
     parallel,
 ):
+    """Verify removal of matching substrings in both requested execution modes.
+
+    Covers no matches, complete removal, empty inputs, Unicode decimal
+    digits, Han script matching, and empty patterns.
+    """
     assert (
         fc.remove_regex_batch(
             texts,
@@ -134,6 +150,12 @@ def test_replace_regex_batch(
     expected,
     parallel,
 ):
+    """Verify replacement semantics in both requested execution modes.
+
+    Covers whitespace normalization, unmatched text, empty batches and
+    strings, Unicode-safe empty-pattern insertion, literal dollar signs
+    ($$), and case-insensitive matching.
+    """
     assert (
         fc.replace_regex_batch(
             texts,
@@ -187,6 +209,9 @@ def test_batch_capture_groups(
     expected,
     parallel,
 ):
+    """Verify numbered and named capture substitutions, date reordering,
+    and $0 expansion to the entire match.
+    """
     assert (
         fc.replace_regex_batch(
             texts,
@@ -203,6 +228,7 @@ def test_batch_capture_groups(
 # ==========================================
 
 
+# Include empty, small, threshold-adjacent, and large batches.
 BATCH_SIZES = [
     0,
     1,
@@ -216,6 +242,10 @@ BATCH_SIZES = [
 
 @pytest.mark.parametrize("size", BATCH_SIZES)
 def test_remove_regex_batch_threshold(size):
+    """Verify ordered removal results below, at, and above the 1,024-item
+    parallel threshold. Compare both modes against explicit expectations.
+    This checks output correctness, not actual thread scheduling.
+    """
     texts = [f"Item-{i}: Product ABC123" for i in range(size)]
 
     expected = [f"Item-{i}: Product ABC" for i in range(size)]
@@ -239,6 +269,9 @@ def test_remove_regex_batch_threshold(size):
 
 @pytest.mark.parametrize("size", BATCH_SIZES)
 def test_replace_regex_batch_threshold(size):
+    """Verify ordered capture-based replacement across batch sizes and
+    execution modes, including the parallel threshold boundaries.
+    """
     texts = [f"Order {i}" for i in range(size)]
 
     expected = [f"ID-{i}" for i in range(size)]
@@ -279,6 +312,9 @@ def test_remove_regex_batch_equivalence(
     pattern,
     parallel,
 ):
+    """Compare batch removal with standalone removal on mixed-script text.
+    Repeat the reference samples to exceed the parallel threshold.
+    """
     samples = [
         "Hello123",
         "Café456",
@@ -316,6 +352,9 @@ def test_replace_regex_batch_equivalence(
     replacement,
     parallel,
 ):
+    """Compare batch replacement with standalone replacement on mixed
+    Unicode samples, including capture-based substitutions.
+    """
     samples = [
         "Hello123",
         "John Smith",
@@ -353,6 +392,7 @@ def test_replace_regex_batch_equivalence(
 # ==========================================
 
 
+# Malformed syntax and unsupported lookbehind/backreference constructs.
 INVALID_PATTERNS = [
     "[",
     "(",
@@ -367,6 +407,9 @@ def test_remove_regex_batch_invalid_pattern(
     pattern,
     parallel,
 ):
+    """Require ValueError for malformed or unsupported regex patterns
+    with either execution mode requested.
+    """
     with pytest.raises(
         ValueError,
         match="Invalid regex pattern",
@@ -384,6 +427,9 @@ def test_replace_regex_batch_invalid_pattern(
     pattern,
     parallel,
 ):
+    """Require ValueError for malformed or unsupported replacement patterns
+    with either execution mode requested.
+    """
     with pytest.raises(
         ValueError,
         match="Invalid regex pattern",
@@ -405,6 +451,7 @@ def test_replace_regex_batch_invalid_pattern(
 def test_remove_regex_empty_batch_invalid_pattern(
     parallel,
 ):
+    """Require pattern validation even when the removal batch is empty."""
     with pytest.raises(
         ValueError,
         match="Invalid regex pattern",
@@ -420,6 +467,7 @@ def test_remove_regex_empty_batch_invalid_pattern(
 def test_replace_regex_empty_batch_invalid_pattern(
     parallel,
 ):
+    """Require pattern validation even when the replacement batch is empty."""
     with pytest.raises(
         ValueError,
         match="Invalid regex pattern",
@@ -450,6 +498,7 @@ def test_remove_regex_batch_invalid_arguments(
     texts,
     pattern,
 ):
+    """Require TypeError for invalid batch containers, elements, or patterns."""
     with pytest.raises(TypeError):
         fc.remove_regex_batch(texts, pattern)
 
@@ -468,6 +517,7 @@ def test_replace_regex_batch_invalid_arguments(
     pattern,
     replacement,
 ):
+    """Require TypeError for invalid inputs, patterns, or replacement types."""
     with pytest.raises(TypeError):
         fc.replace_regex_batch(
             texts,
@@ -482,6 +532,9 @@ def test_replace_regex_batch_invalid_arguments(
 
 
 def test_remove_regex_batch_default_parallel():
+    """Compare default removal output with explicit parallel=True output.
+    This does not independently verify thread scheduling.
+    """
     texts = ["abc123", "def456"] * 2048
 
     assert fc.remove_regex_batch(
@@ -495,6 +548,7 @@ def test_remove_regex_batch_default_parallel():
 
 
 def test_replace_regex_batch_default_parallel():
+    """Compare default replacement output with explicit parallel=True output."""
     texts = ["abc123", "def456"] * 2048
 
     assert fc.replace_regex_batch(
@@ -515,6 +569,9 @@ def test_replace_regex_batch_default_parallel():
 
 
 def test_remove_regex_batch_input_unchanged():
+    """Verify removal preserves the caller-owned list and returns a new list
+    containing the expected transformed strings.
+    """
     texts = ["abc123", "def456"] * 2048
     original = texts.copy()
 
@@ -529,6 +586,9 @@ def test_remove_regex_batch_input_unchanged():
 
 
 def test_replace_regex_batch_input_unchanged():
+    """Verify replacement preserves the caller-owned list and returns a new
+    list containing the expected transformed strings.
+    """
     texts = ["abc123", "def456"] * 2048
     original = texts.copy()
 

@@ -1,3 +1,33 @@
+"""Tests for FastClean's HTML and emoji removal functionality.
+
+This module verifies the behavior of two standalone cleaning
+functions:
+
+    - remove_html()
+    - remove_emojis()
+
+HTML removal tests cover:
+    - Basic and nested HTML elements.
+    - Block-level and inline element spacing.
+    - HTML entity decoding.
+    - Hidden content removal.
+    - Malformed HTML recovery.
+    - Multilingual text preservation.
+    - Plain text and empty input handling.
+
+Emoji removal tests cover:
+    - Individual and consecutive emojis.
+    - Skin-tone modifiers.
+    - Zero-width joiner (ZWJ) sequences.
+    - Regional indicator flag sequences.
+    - Variation selectors and keycap sequences.
+    - Multilingual and ordinary character preservation.
+    - Whitespace and empty input handling.
+
+Each test compares the transformation result against an
+explicitly defined expected output.
+"""
+
 import fastclean as fc
 import pytest
 
@@ -66,6 +96,34 @@ import pytest
     ],
 )
 def test_remove_html(text, expected):
+    """Verify HTML removal and extraction of visible text.
+
+    Tests the removal of HTML tags and attributes while
+    preserving the expected textual content.
+
+    Block-level elements and line breaks must introduce
+    appropriate spacing to prevent unrelated words from
+    being joined together.
+
+    Inline elements must preserve text continuity without
+    introducing unnecessary spaces.
+
+    Named, decimal, and hexadecimal HTML entities must be
+    decoded into their corresponding characters, including
+    non-breaking spaces and Unicode emoji characters.
+
+    Comments and content inside script, style, and template
+    elements must be excluded from the extracted text.
+
+    Malformed HTML must produce the expected recovered text
+    for the supplied test cases.
+
+    Multilingual text must remain intact, and ordinary plain
+    text must not be unnecessarily modified.
+
+    These tests verify text extraction behavior rather than
+    HTML sanitization or security guarantees.
+    """
     assert fc.remove_html(text) == expected
 
 
@@ -124,4 +182,31 @@ def test_remove_html(text, expected):
     ],
 )
 def test_remove_emojis(text, expected):
+    """Verify removal of recognized emoji characters and sequences.
+
+    Covers individual emojis, consecutive emojis, and emojis
+    appearing at different positions within a string.
+
+    Recognized multi-code-point emoji sequences must be removed
+    completely, including the tested skin-tone modifiers,
+    zero-width joiners, regional indicators, variation selectors,
+    and keycap components.
+
+    Multilingual text, accented characters, and decomposed
+    Unicode combining sequences must remain unchanged when
+    they are not part of a recognized emoji sequence.
+
+    Ordinary digits, punctuation, currency symbols, mentions,
+    and hashtags must not be removed merely because they can
+    participate in certain emoji representations.
+
+    Existing whitespace, including spaces, tabs, and newlines,
+    must be preserved.
+
+    Emoji removal does not perform whitespace normalization.
+    Consequently, removing emojis may leave consecutive spaces
+    or leading and trailing whitespace in the resulting text.
+
+    Empty strings and plain ASCII text must remain unchanged.
+    """
     assert fc.remove_emojis(text) == expected

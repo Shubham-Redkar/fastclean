@@ -1,3 +1,14 @@
+"""Tests for custom regex integration in the functional cleaning pipeline.
+
+Exercise clean() and clean_batch() with empty, single, and ordered rules,
+Unicode patterns, capture substitutions, and all built-in filters. Verify
+pipeline ordering, batch equivalence, indexed pattern errors, argument
+validation, and preservation of caller-owned inputs.
+
+The tests check observable behavior rather than regex compilation counts
+or internal parallel scheduling.
+"""
+
 import fastclean as fc
 import pytest
 
@@ -8,6 +19,7 @@ import pytest
 
 @pytest.mark.parametrize("rules", [None, []])
 def test_clean_empty_rules(rules):
+    """Verify that None and an empty rule list leave individual text unchanged."""
     assert (
         fc.clean(
             "Hello123",
@@ -20,6 +32,7 @@ def test_clean_empty_rules(rules):
 @pytest.mark.parametrize("rules", [None, []])
 @pytest.mark.parametrize("parallel", [False, True])
 def test_clean_batch_empty_rules(rules, parallel):
+    """Verify that empty rule configurations preserve batch output in both modes."""
     texts = ["Hello123", "World456"]
 
     assert (
@@ -58,6 +71,7 @@ def test_clean_custom_rule(
     replacement,
     expected,
 ):
+    """Verify single-rule removal and replacement, including Unicode and empty patterns."""
     assert (
         fc.clean(
             text,
@@ -127,6 +141,7 @@ def test_clean_custom_rule(
     ],
 )
 def test_clean_ordered_rules(text, rules, expected):
+    """Verify that rules execute in list order and consume preceding rule outputs."""
     assert (
         fc.clean(
             text,
@@ -188,6 +203,7 @@ def test_clean_capture_groups(
     replacement,
     expected,
 ):
+    """Verify numbered and named captures, whole-match references, and literal dollars."""
     assert (
         fc.clean(
             text,
@@ -318,6 +334,11 @@ def test_custom_regex_pipeline_order(
     rules,
     expected,
 ):
+    """Verify the position of custom regex relative to each built-in filter.
+
+    Each case isolates one filter to check its ordering relative to regex.
+    The first eleven filters precede regex; punctuation, numbers, lowercase,
+    and whitespace follow it."""
     assert (
         fc.clean(
             text,
@@ -333,6 +354,7 @@ def test_custom_regex_pipeline_order(
 # ==========================================
 
 
+# Enable all fifteen built-in filters for integration tests.
 ALL_FILTERS = {
     "urls": True,
     "emails": True,
@@ -392,6 +414,7 @@ def test_clean_all_filters_with_regex(
     rules,
     expected,
 ):
+    """Verify explicit expected outputs with all fifteen built-in filters and regex."""
     assert (
         fc.clean(
             text,
@@ -442,6 +465,7 @@ def test_clean_batch_custom_regex(
     expected,
     parallel,
 ):
+    """Verify ordered custom rules and capture replacements in batch mode."""
     assert (
         fc.clean_batch(
             texts,
@@ -462,6 +486,10 @@ def test_clean_batch_custom_regex(
     [0, 1, 100, 1023, 1024, 1025, 10_000],
 )
 def test_custom_regex_batch_threshold(size):
+    """Verify ordered output across the parallel threshold and both execution modes.
+
+    Sizes include empty and singleton batches and the 1023, 1024, and 1025
+    boundaries. This checks results, not internal thread scheduling."""
     texts = [f"<p>Order {i} 🌍</p>" for i in range(size)]
 
     expected = [f"purchase-{i}" for i in range(size)]
@@ -521,6 +549,9 @@ def test_custom_regex_pipeline_equivalence(
     options,
     parallel,
 ):
+    """Verify batch output against individual cleaning for mixed Unicode samples.
+
+    Repeating the samples creates a batch above the parallel threshold."""
     samples = [
         "<p>“CAFÉ” — HELLO123 🌍</p>",
         "Hello456 @john #python",
@@ -550,6 +581,7 @@ def test_custom_regex_pipeline_equivalence(
 # ==========================================
 
 
+# Each entry pairs a rule list with the index of its invalid pattern.
 INVALID_RULES = [
     (
         [("[", "X")],
@@ -575,6 +607,7 @@ INVALID_RULES = [
 
 @pytest.mark.parametrize("rules, index", INVALID_RULES)
 def test_clean_invalid_custom_regex(rules, index):
+    """Verify that invalid patterns report their zero-based rule index."""
     with pytest.raises(
         ValueError,
         match=rf"Invalid regex pattern at custom_regex\[{index}\]",
@@ -592,6 +625,7 @@ def test_clean_batch_invalid_custom_regex(
     index,
     parallel,
 ):
+    """Verify indexed regex errors in both batch execution modes."""
     with pytest.raises(
         ValueError,
         match=rf"Invalid regex pattern at custom_regex\[{index}\]",
@@ -608,6 +642,7 @@ def test_empty_batch_invalid_custom_regex(
     rules,
     index,
 ):
+    """Verify that invalid rules are rejected even when no texts are supplied."""
     with pytest.raises(
         ValueError,
         match=rf"Invalid regex pattern at custom_regex\[{index}\]",
@@ -623,6 +658,7 @@ def test_empty_batch_invalid_custom_regex(
 # ==========================================
 
 
+# Invalid Python argument types, distinct from invalid regex syntax.
 INVALID_ARGUMENTS = [
     123,
     True,
@@ -635,6 +671,7 @@ INVALID_ARGUMENTS = [
 
 @pytest.mark.parametrize("rules", INVALID_ARGUMENTS)
 def test_clean_invalid_custom_regex_arguments(rules):
+    """Verify that malformed rule argument types raise TypeError for clean()."""
     with pytest.raises(TypeError):
         fc.clean(
             "Hello123",
@@ -644,6 +681,7 @@ def test_clean_invalid_custom_regex_arguments(rules):
 
 @pytest.mark.parametrize("rules", INVALID_ARGUMENTS)
 def test_clean_batch_invalid_custom_regex_arguments(rules):
+    """Verify that malformed rule argument types raise TypeError for clean_batch()."""
     with pytest.raises(TypeError):
         fc.clean_batch(
             ["Hello123"],
@@ -657,6 +695,7 @@ def test_clean_batch_invalid_custom_regex_arguments(rules):
 
 
 def test_custom_regex_rules_unchanged():
+    """Verify that individual cleaning does not modify the supplied rule list."""
     rules = [
         (r"\d+", "ID"),
         ("OrderID", "Purchase"),
@@ -674,6 +713,7 @@ def test_custom_regex_rules_unchanged():
 
 
 def test_custom_regex_batch_inputs_unchanged():
+    """Verify that batch cleaning preserves both inputs and returns a new list."""
     texts = ["Order123", "Order456"] * 2048
 
     rules = [
