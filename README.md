@@ -366,6 +366,70 @@ Cleaner construction.
 | Repeated custom regex transformations | `Cleaner` |
 | Repeated batches with the same configuration | `Cleaner` |
 
+## Type hints and IDE support
+
+FastClean ships complete Python type stubs for all 21 public
+functions, the `Cleaner` constructor, and both `Cleaner` methods.
+
+The distributed package includes a `py.typed` marker following
+PEP 561, allowing compatible IDEs and static type checkers to
+discover the bundled type annotations automatically.
+
+Typing support includes:
+
+- Function signatures and return types.
+- Keyword-only configuration options.
+- Batch input and output types.
+- Custom regex rule types.
+- Reusable `Cleaner` configuration and methods.
+- IDE autocomplete and static error detection.
+
+### Typed usage
+
+```python
+import fastclean as fc
+
+text: str = fc.clean(
+    "  HELLO World!  ",
+    lowercase=True,
+    punctuation=True,
+    whitespace=True,
+)
+
+texts: list[str] = fc.clean_batch(
+    ["HELLO", "WORLD"],
+    lowercase=True,
+)
+
+cleaner = fc.Cleaner(
+    lowercase=True,
+    whitespace=True,
+    custom_regex=[(r"\d+", "NUMBER")],
+)
+
+result: str = cleaner.clean("Order 123")
+
+results: list[str] = cleaner.clean_batch(
+    ("Order 123", "Order 456"),
+)
+```
+
+### Static type checking
+
+FastClean's type declarations have been validated using mypy
+in strict mode under CPython 3.12.
+
+For example, a static type checker can detect invalid argument
+types, unsupported configuration options, and incorrect
+positional arguments before execution.
+
+The type stubs are maintained in `fastclean.pyi` at the project
+root. Maturin automatically packages them as
+`fastclean/__init__.pyi` and generates the `py.typed` marker.
+
+Typing support introduces no additional runtime dependencies,
+Python execution layers, or changes to the Rust cleaning engine.
+
 ## Performance
 
 Reusable Cleaner instances avoid repeated custom
