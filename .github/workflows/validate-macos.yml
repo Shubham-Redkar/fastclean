@@ -36,7 +36,7 @@ jobs:
       - name: Checkout release candidate
         uses: actions/checkout@v6
         with:
-          ref: d01f1e7
+          ref: d01f1e759885434d6efa585aa2233c5c8b93eda1
           persist-credentials: false
 
       - name: Set up Python
